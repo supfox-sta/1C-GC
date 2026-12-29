@@ -462,6 +462,7 @@ dependencies = [
  "enterprise-diagnostics",
  "enterprise-lexer",
  "enterprise-parser",
+ "enterprise-semantic",
  "serde_json",
 ]
 
@@ -496,6 +497,17 @@ dependencies = [
  "pollster",
  "tracing",
  "wgpu",
+]
+
+[[package]]
+name = "enterprise-semantic"
+version = "0.0.2"
+dependencies = [
+ "enterprise-ast",
+ "enterprise-diagnostics",
+ "enterprise-lexer",
+ "enterprise-parser",
+ "serde",
 ]
 
 [[package]]

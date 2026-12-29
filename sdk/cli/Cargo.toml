@@ -12,6 +12,7 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+enterprise-semantic.workspace = true
 enterprise-parser.workspace = true
 serde_json.workspace = true
 enterprise-lexer.workspace = true

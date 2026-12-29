@@ -1,0 +1,17 @@
+[package]
+name = "enterprise-semantic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+enterprise-ast.workspace = true
+enterprise-diagnostics.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+enterprise-lexer.workspace = true
+enterprise-parser.workspace = true
