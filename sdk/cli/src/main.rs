@@ -1,3 +1,4 @@
+mod analysis;
 mod tree;
 use clap::{Parser, Subcommand, ValueEnum};
 use enterprise_diagnostics::Source;
@@ -26,6 +27,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Проверить имена, типы и управляющий поток
+    Check(AnalysisArgs),
+    /// Показать типизированное промежуточное представление
+    Hir(AnalysisArgs),
+    /// Показать области видимости и символы
+    Symbols(AnalysisArgs),
     /// Версия инструментов
     Version,
     /// Вывести токены исходного файла Enterprise BSL
@@ -38,10 +45,21 @@ enum Command {
     },
 }
 
+#[derive(clap::Args)]
+struct AnalysisArgs {
+    file: PathBuf,
+    #[arg(long, value_enum, default_value = "tree")]
+    format: Format,
+    #[arg(long)]
+    deny_warnings: bool,
+}
+
 fn main() -> ExitCode {
-    let (file, format) = match Cli::parse().command {
+    let command = Cli::parse().command;
+    let (file, format) = match &command {
         Command::Lex { file } => (file, None),
-        Command::Parse { file, format } => (file, Some(format)),
+        Command::Parse { file, format } => (file, Some(*format)),
+        Command::Check(args) | Command::Hir(args) | Command::Symbols(args) => (&args.file, None),
         Command::Version => {
             println!("enterprise {}", env!("CARGO_PKG_VERSION"));
             return ExitCode::SUCCESS;
@@ -54,7 +72,7 @@ fn main() -> ExitCode {
         eprintln!("{}: требуется файл .ebsl", file.display());
         return ExitCode::from(2);
     }
-    let text = match std::fs::read_to_string(&file) {
+    let text = match std::fs::read_to_string(file) {
         Ok(text) => text,
         Err(e) => {
             eprintln!("{}: ошибка чтения UTF-8 ({e})", file.display());
@@ -62,9 +80,15 @@ fn main() -> ExitCode {
         }
     };
     let source = Source::new(&text);
+    if matches!(
+        command,
+        Command::Check(_) | Command::Symbols(_) | Command::Hir(_)
+    ) {
+        return analysis::run(&command, &text, &source);
+    }
     let output = enterprise_lexer::lex(&text);
     for error in &output.errors {
-        eprintln!("{}", source.render(&file, error));
+        eprintln!("{}", source.render(file, error));
     }
     if let Some(format) = format {
         if !output.errors.is_empty() {
@@ -73,7 +97,7 @@ fn main() -> ExitCode {
         let parsed = enterprise_parser::parse(&output.tokens, text.len());
         if !parsed.errors.is_empty() {
             for error in &parsed.errors {
-                eprintln!("{}", source.render(&file, error));
+                eprintln!("{}", source.render(file, error));
             }
             return ExitCode::FAILURE;
         }
