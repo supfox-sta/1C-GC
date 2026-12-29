@@ -1,5 +1,9 @@
 // xy = pixel scale, zw = upper-left origin in normalized device coordinates.
-@group(0) @binding(0) var<uniform> viewport: vec4<f32>;
+struct Projection {
+    viewport: vec4<f32>,
+    view_projection: mat4x4<f32>,
+}
+@group(0) @binding(0) var<uniform> projection: Projection;
 
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
@@ -7,8 +11,11 @@ struct VertexOutput {
 }
 
 @vertex
-fn vertex(@location(0) pixel: vec2<f32>, @location(1) color: vec4<f32>) -> VertexOutput {
-    let ndc = pixel * viewport.xy + viewport.zw;
+fn vertex(@location(0) pixel: vec2<f32>, @location(1) color: vec4<f32>, @location(2) world: u32) -> VertexOutput {
+    if world != 0u {
+        return VertexOutput(projection.view_projection * vec4<f32>(pixel,0.,1.), color);
+    }
+    let ndc = pixel * projection.viewport.xy + projection.viewport.zw;
     return VertexOutput(vec4<f32>(ndc, 0.0, 1.0), color);
 }
 

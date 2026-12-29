@@ -103,6 +103,17 @@ impl Default for Transform2D {
         }
     }
 }
+impl Transform2D {
+    /// Local pivot in pixels. Translation gives its position in parent space.
+    pub fn with_pivot(self, pivot: Vec2) -> crate::Pose {
+        crate::Pose {
+            position: self.translation,
+            rotation: self.rotation,
+            scale: self.scale,
+            pivot,
+        }
+    }
+}
 
 /// Vertex layout consumed by the WGSL shader.
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
@@ -112,10 +123,13 @@ pub struct Vertex2D {
     pub position: [f32; 2],
     /// Straight RGBA in linear light.
     pub color: [f32; 4],
+    /// Select world projection instead of physical pixels.
+    pub world: u32,
 }
 
 /// Ordered CPU batch. Keep it across frames to reuse its allocations.
 pub struct Renderer2D {
+    pub(crate) camera: Option<crate::Camera2D>,
     pub(crate) background: Color,
     pub(crate) vertices: Vec<Vertex2D>,
     pub(crate) indices: Vec<u32>,
@@ -125,6 +139,7 @@ pub struct Renderer2D {
 impl Default for Renderer2D {
     fn default() -> Self {
         Self {
+            camera: None,
             background: Color::rgb(22, 31, 46),
             vertices: Vec::new(),
             indices: Vec::new(),
@@ -136,6 +151,7 @@ impl Default for Renderer2D {
 impl Renderer2D {
     /// Reset primitive data, retaining the chosen clear color.
     pub fn begin_frame(&mut self) {
+        self.camera = None;
         self.vertices.clear();
         self.indices.clear();
         self.objects = 0;
@@ -149,6 +165,27 @@ impl Renderer2D {
     /// Number of submitted primitives, excluding the clear operation.
     pub fn object_count(&self) -> usize {
         self.objects
+    }
+
+    /// Project world vertices in this batch with the supplied camera.
+    pub fn camera(&mut self, camera: crate::Camera2D) {
+        self.camera = Some(camera);
+    }
+    /// Number of submitted triangles.
+    pub fn triangles(&self) -> usize {
+        self.indices.len() / 3
+    }
+    /// Append a local rectangle using a full world transform, including shear.
+    pub fn world_rect(&mut self, m: glam::Affine2, size: Vec2, color: Color) {
+        let start = self.vertices.len();
+        self.append(
+            crate::space::corners(size).map(|p| m.transform_point2(p)),
+            color,
+            &[0, 1, 2, 0, 2, 3],
+        );
+        for v in &mut self.vertices[start..] {
+            v.world = 1;
+        }
     }
 
     /// Append an axis-aligned rectangle.
@@ -170,6 +207,7 @@ impl Renderer2D {
         let base = self.vertices.len() as u32;
         let color = color.linear();
         self.vertices.extend(points.map(|v| Vertex2D {
+            world: 0,
             position: v.to_array(),
             color,
         }));

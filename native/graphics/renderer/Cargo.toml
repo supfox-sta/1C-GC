@@ -11,6 +11,7 @@ workspace = true
 gpu-tests = []
 
 [dependencies]
+serde.workspace = true
 wgpu.workspace = true
 tracing.workspace = true
 glam.workspace = true

@@ -2,7 +2,7 @@
 pub mod input;
 pub mod time;
 
-use enterprise_renderer::{Outcome, Renderer, Renderer2D};
+use enterprise_renderer::{Outcome, Renderer, Renderer2D, TextureTarget};
 use glam::Vec2;
 use input::Input;
 use std::{
@@ -22,10 +22,51 @@ use winit::{
 const INITIAL: PhysicalSize<u32> = PhysicalSize::new(1280, 720);
 const SMALL: PhysicalSize<u32> = PhysicalSize::new(800, 450);
 
+/// Main-camera visibility counters and combined rendering work for the frame.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FrameStats {
+    pub index: u64,
+    pub delta: f32,
+    pub fps: f32,
+    pub frame_ms: f32,
+    pub cpu_frame_ms: f64,
+    pub total: usize,
+    pub visible: usize,
+    pub culled: usize,
+    pub draws: usize,
+    pub triangles: usize,
+    pub cameras: usize,
+    pub targets: usize,
+    pub zoom: f32,
+}
+
 /// Rust-side lifecycle. All callbacks run on the window thread.
 pub trait Application: Default {
     /// Initial title, before the first performance sample.
     const TITLE: &'static str;
+    /// Initial client area in physical pixels.
+    const SIZE: PhysicalSize<u32> = INITIAL;
+    /// Request FIFO presentation.
+    fn vsync(&self) -> bool {
+        true
+    }
+    /// Optional second camera. Returns its screen origin and physical dimensions.
+    fn preview(&self, _scene: &mut Renderer2D, _size: Vec2) -> Option<[u32; 4]> {
+        None
+    }
+    /// Main view object counts (total, visible) and zoom.
+    fn visibility(&self, scene: &Renderer2D) -> (usize, usize, f32) {
+        (scene.object_count(), scene.object_count(), 1.)
+    }
+    /// Receive actual presentation statistics. False ends a completed run.
+    fn presented(
+        &mut self,
+        _stats: FrameStats,
+        _backend: &str,
+        _size: Vec2,
+    ) -> Result<bool, Box<dyn Error>> {
+        Ok(true)
+    }
     /// Request another frame after presentation.
     const ANIMATED: bool = true;
     /// Return false to exit without drawing another frame.
@@ -35,25 +76,34 @@ pub trait Application: Default {
 }
 
 struct View {
+    target: Option<TextureTarget>,
     renderer: Renderer,
     window: Arc<Window>,
     size: PhysicalSize<u32>,
 }
 
 impl View {
-    fn open(events: &ActiveEventLoop, title: &str) -> Result<Self, Box<dyn Error>> {
+    fn open(
+        events: &ActiveEventLoop,
+        title: &str,
+        initial: PhysicalSize<u32>,
+        vsync: bool,
+    ) -> Result<Self, Box<dyn Error>> {
         let window = Arc::new(
             events.create_window(
                 Window::default_attributes()
                     .with_title(title)
-                    .with_inner_size(INITIAL)
+                    .with_inner_size(initial)
                     .with_resizable(true),
             )?,
         );
         let size = window.inner_size();
-        let renderer = pollster::block_on(Renderer::new(window.clone(), size.width, size.height))?;
+        let mut renderer =
+            pollster::block_on(Renderer::new(window.clone(), size.width, size.height))?;
+        renderer.set_vsync(vsync);
         window.request_redraw();
         Ok(Self {
+            target: None,
             renderer,
             window,
             size,
@@ -82,6 +132,7 @@ struct App<A> {
     input: Input,
     time: Time,
     scene: Renderer2D,
+    preview: Renderer2D,
     last_title: Duration,
     failures: u8,
     occluded: bool,
@@ -108,30 +159,72 @@ impl<A: Application> App<A> {
         }
         self.probe = None;
         let size = Vec2::new(view.size.width as f32, view.size.height as f32);
-        self.time.tick(Instant::now());
+        let started = Instant::now();
+        self.time.tick(started);
         if !self.game.update(&self.input, &self.time, size) {
             events.exit();
             return Ok(());
         }
         self.scene.begin_frame();
         self.game.render(&mut self.scene, size);
-        let outcome = view.renderer.render(&self.scene)?;
+        let mut draws = usize::from(self.scene.triangles() > 0);
+        let mut triangles = self.scene.triangles();
+        self.preview.begin_frame();
+        let overlay = if view.renderer.supports_overlay()
+            && let Some([x, y, w, h]) = self.game.preview(&mut self.preview, size)
+        {
+            if view
+                .target
+                .as_ref()
+                .is_none_or(|t| t.texture().width() != w || t.texture().height() != h)
+            {
+                view.target = Some(view.renderer.context().target(w, h)?);
+            }
+            let t = view.target.as_ref().ok_or("Нет текстуры")?;
+            view.renderer.context().render_to(&self.preview, t)?;
+            draws += usize::from(self.preview.triangles() > 0);
+            triangles += self.preview.triangles();
+            Some((t, x, y))
+        } else {
+            None
+        };
+        let count = 1 + usize::from(overlay.is_some());
+        let outcome = view.renderer.present(&self.scene, overlay)?;
         self.input.end_frame();
         match outcome {
             Outcome::Presented => {
                 self.failures = 0;
+                let (total, visible, zoom) = self.game.visibility(&self.scene);
+                let stats = FrameStats {
+                    index: self.time.frame_count(),
+                    delta: self.time.delta(),
+                    fps: self.time.fps(),
+                    frame_ms: self.time.frame_ms(),
+                    cpu_frame_ms: started.elapsed().as_secs_f64() * 1000.,
+                    total,
+                    visible,
+                    culled: total.saturating_sub(visible),
+                    draws,
+                    triangles,
+                    cameras: count,
+                    targets: count,
+                    zoom,
+                };
+                if !self.game.presented(stats, view.renderer.backend(), size)? {
+                    events.exit();
+                    return Ok(());
+                }
                 if A::ANIMATED
                     && self.time.elapsed() - self.last_title >= Duration::from_millis(250)
                     && self.time.fps() > 0.0
                 {
                     self.last_title = self.time.elapsed();
                     let title = format!(
-                        "{} v{} | FPS: {:.0} | {:.2} ms | Objects: {}",
+                        "{} | FPS: {:.0} | {:.2} ms | Objects: {total} | Visible: {visible} | Culled: {} | Draws: {draws} | Zoom: {zoom:.2}x",
                         A::TITLE,
-                        env!("CARGO_PKG_VERSION"),
-                        self.time.fps(),
-                        self.time.frame_ms(),
-                        self.scene.object_count()
+                        stats.fps,
+                        stats.frame_ms,
+                        stats.culled
                     );
                     view.window.set_title(&title);
                     if self.deadline.is_some() {
@@ -167,10 +260,12 @@ impl<A: Application> App<A> {
                     let Some(View { window, size, .. }) = self.view.take() else {
                         return Ok(());
                     };
-                    let renderer =
+                    let mut renderer =
                         pollster::block_on(Renderer::new(window.clone(), size.width, size.height))?;
                     window.request_redraw();
+                    renderer.set_vsync(self.game.vsync());
                     self.view = Some(View {
+                        target: None,
                         renderer,
                         window,
                         size,
@@ -209,7 +304,7 @@ impl<A: Application> ApplicationHandler for App<A> {
     fn resumed(&mut self, events: &ActiveEventLoop) {
         if self.view.is_none() {
             self.occluded = false;
-            match View::open(events, A::TITLE) {
+            match View::open(events, A::TITLE, A::SIZE, self.game.vsync()) {
                 Ok(view) => self.view = Some(view),
                 Err(e) => self.fail(events, e),
             }
@@ -259,11 +354,17 @@ impl<A: Application> ApplicationHandler for App<A> {
 
 /// Run until close, application exit, fatal error, or completion of a resize smoke test.
 pub fn run<A: Application>(smoke: bool) -> Result<(), Box<dyn Error>> {
+    launch(A::default(), smoke)
+}
+
+/// Start a configured application.
+pub fn launch<A: Application>(game: A, smoke: bool) -> Result<(), Box<dyn Error>> {
     tracing_subscriber::fmt()
         .with_ansi(false)
         .try_init()
         .map_err(|e| e.to_string())?;
     let mut app = App::<A> {
+        game,
         deadline: smoke.then(|| Instant::now() + Duration::from_secs(20)),
         ..Default::default()
     };

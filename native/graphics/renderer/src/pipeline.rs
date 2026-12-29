@@ -38,12 +38,12 @@ impl Pipeline {
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(16),
+                    min_binding_size: wgpu::BufferSize::new(80),
                 },
                 count: None,
             }],
         });
-        let viewport = buffer(device, "viewport", 16, BufferUsages::UNIFORM);
+        let viewport = buffer(device, "viewport", 80, BufferUsages::UNIFORM);
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("viewport"),
             layout: &group_layout,
@@ -67,7 +67,7 @@ impl Pipeline {
                 buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: size_of::<Vertex2D>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0=>Float32x2,1=>Float32x4],
+                    attributes: &wgpu::vertex_attr_array![0=>Float32x2,1=>Float32x4,2=>Uint32],
                 })],
             },
             primitive: Default::default(),
@@ -109,6 +109,15 @@ impl Pipeline {
         queue: &Queue,
         scene: &Renderer2D,
     ) -> Result<u32, &'static str> {
+        if let Some(camera) = scene.camera {
+            queue.write_buffer(
+                &self.viewport,
+                16,
+                bytemuck::bytes_of(&camera.view_projection_matrix().to_cols_array()),
+            );
+        } else if scene.vertices.iter().any(|v| v.world != 0) {
+            return Err("Мировая геометрия требует камеру");
+        }
         let count =
             u32::try_from(scene.indices.len()).map_err(|_| "Слишком много индексов в кадре")?;
         if count == 0 {

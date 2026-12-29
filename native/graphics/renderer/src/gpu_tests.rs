@@ -4,6 +4,27 @@ use glam::Vec2;
 use std::time::Duration;
 
 #[test]
+fn shared_device_targets() -> Result<(), Box<dyn std::error::Error>> {
+    let mut gpu = pollster::block_on(crate::GraphicsContext::headless())?;
+    let mut scene = Renderer2D::default();
+    assert!(gpu.target(0, 20).is_err());
+    let a = gpu.target(64, 64)?;
+    let b = gpu.target(128, 96)?;
+    for t in [&a, &b, &a] {
+        let mut c = crate::Camera2D::default();
+        c.resize(Vec2::new(
+            t.texture().width() as f32,
+            t.texture().height() as f32,
+        ));
+        scene.begin_frame();
+        scene.camera(c);
+        scene.world_rect(glam::Affine2::IDENTITY, Vec2::splat(10.), Color::WHITE);
+        gpu.render_to(&scene, t)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn offscreen_pixels() -> Result<(), Box<dyn std::error::Error>> {
     let instance = wgpu::Instance::default();
     let adapter = pollster::block_on(instance.request_adapter(&Default::default()))?;

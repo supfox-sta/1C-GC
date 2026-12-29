@@ -24,7 +24,7 @@ enterprise-parser = { path = "compiler/parser" }
 enterprise-window = { path = "native/window" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-glam = "0.30"
+glam = { version = "0.30", features = ["serde"] }
 bytemuck = { version = "1", features = ["derive"] }
 naga = { version = "31", features = ["wgsl-in"] }
 enterprise-lexer = { path = "compiler/lexer" }
