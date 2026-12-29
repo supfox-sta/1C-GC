@@ -1,0 +1,19 @@
+[package]
+name = "enterprise-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "enterprise"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+enterprise-parser.workspace = true
+serde_json.workspace = true
+enterprise-lexer.workspace = true
+enterprise-diagnostics.workspace = true
+clap.workspace = true

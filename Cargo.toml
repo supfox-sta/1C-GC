@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = [
+    "compiler/diagnostics", "compiler/lexer", "compiler/ast", "compiler/parser",
+    "sdk/cli", "native/window", "native/graphics/renderer", "examples/moving_square",
+]
+
+[workspace.package]
+version = "0.0.2"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+
+[workspace.dependencies]
+enterprise-ast = { path = "compiler/ast" }
+enterprise-parser = { path = "compiler/parser" }
+enterprise-window = { path = "native/window" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+glam = "0.30"
+bytemuck = { version = "1", features = ["derive"] }
+naga = { version = "31", features = ["wgsl-in"] }
+enterprise-lexer = { path = "compiler/lexer" }
+enterprise-diagnostics = { path = "compiler/diagnostics" }
+enterprise-renderer = { path = "native/graphics/renderer" }
+clap = { version = "4", features = ["derive"] }
+wgpu = "31"
+winit = "0.30"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+pollster = "0.4"

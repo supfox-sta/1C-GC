@@ -1,0 +1,12 @@
+[package]
+name = "enterprise-ast"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+enterprise-diagnostics.workspace = true
+serde.workspace = true

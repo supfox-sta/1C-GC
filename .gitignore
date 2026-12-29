@@ -1,0 +1,14 @@
+# Локальные базы и сборки 1С
+*.1CD
+*.dt
+*.cf
+*.cfu
+*.epf
+/build/
+/local/
+
+/target/
+/experiments/1c/local/
+*.pdb
+.idea/
+.vs/

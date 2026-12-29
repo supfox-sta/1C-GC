@@ -1,0 +1,21 @@
+[package]
+name = "enterprise-renderer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+gpu-tests = []
+
+[dependencies]
+wgpu.workspace = true
+tracing.workspace = true
+glam.workspace = true
+bytemuck.workspace = true
+
+[dev-dependencies]
+naga.workspace = true
+pollster.workspace = true

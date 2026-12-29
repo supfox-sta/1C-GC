@@ -1,0 +1,17 @@
+name: Enterprise Engine
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo check --workspace --locked --all-targets
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: cargo build --workspace --release --locked
+      - run: ./target/release/enterprise.exe lex examples/hello_world/main.ebsl
+      - run: ./target/release/enterprise.exe parse examples/hello_world/main.ebsl --format json
