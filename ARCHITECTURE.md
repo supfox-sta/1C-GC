@@ -1,38 +1,30 @@
-# Архитектура 0.0.2
+# Архитектура Enterprise Engine v0.0.3
 
-Cargo Workspace включает восемь пакетов. Стрелка указывает на прямую зависимость от другого пакета проекта.
+## Пакеты и зависимости
 
 ```text
-enterprise-cli → enterprise-parser → enterprise-ast → enterprise-diagnostics
-               → enterprise-lexer                  → enterprise-diagnostics
-               → enterprise-diagnostics
-enterprise-parser → enterprise-lexer, enterprise-diagnostics
-
-moving-square → enterprise-window → enterprise-renderer
-              → enterprise-renderer
+enterprise-cli → enterprise-semantic → enterprise-ast → enterprise-diagnostics
+               → enterprise-parser → enterprise-lexer → enterprise-diagnostics
+               → enterprise-lexer, enterprise-diagnostics
+enterprise-parser → enterprise-ast, enterprise-diagnostics
+enterprise-semantic → enterprise-diagnostics
+moving-square, transform-sandbox → enterprise-window → enterprise-renderer
+moving-square, transform-sandbox → enterprise-renderer
 ```
 
-## Анализ исходного текста
+[Семантический анализатор](docs/compiler/semantic-analysis.md) принимает AST, разрешает имена и проверяет типы и пути управления. Он возвращает таблицу символов и диагностику даже при ошибках. [Typed HIR](docs/compiler/hir.md) остаётся модулем этого же пакета до появления независимого потребителя. Компилятор не зависит от окна, графики или редактора. Генерации машинного кода пока нет.
 
-CLI читает UTF-8 и владеет текстом до завершения анализа. Лексер заимствует срезы и оставляет исходное написание. Диагностика индексирует строки и скалярные позиции Unicode. [Парсер](docs/compiler/parser.md) отбрасывает комментарии, разбирает инструкции рекурсивным спуском, а выражения алгоритмом Пратта. Он возвращает [дерево](docs/compiler/ast.md) и ошибки. Частичное дерево доступно библиотечному клиенту. CLI публикует только целое успешное дерево.
+## Нативное ядро
 
-Типы узлов определены в enterprise-ast независимо от алгоритма разбора. Serde описывает структуру JSON. В текстовом режиме CLI обходит то же представление с сохранением порядка полей. В режиме JSON сериализует напрямую в stdout. Вызовов игрового кода и генератора машинного кода пока нет.
+[Оконный цикл](docs/engine/game-loop.md) обрабатывает события и передаёт ввод, время и физический размер приложению. Изменяемое состояние мира хранит пример. Для двух видов одна симуляция обновляется один раз. Каждый вид получает свой набор команд Renderer2D и собственную [камеру](docs/engine/camera2d.md).
 
-## Нативное приложение
+Renderer отвечает за представление кадра на одной поверхности. GraphicsContext владеет устройством, очередью и графическим конвейером. Его можно создать без окна или использовать через Renderer для нескольких целей TextureTarget. Команды для разных камер отправляются последовательно с переиспользованием буферов. WGSL различает пиксельные и мировые вершины, проекция передаётся через uniform. Пример [Transform Sandbox](docs/examples/transform-sandbox.md) копирует текстуру второй камеры в прямоугольник первой поверхности.
 
-enterprise-window предоставляет библиотеку с [циклом приложения](docs/engine/game-loop.md) и отдельную программу Foundation. Обобщённый цикл использует Application и владеет окном, вводом, временем и сценой. Общее состояние ввода и таймер не зависят от примера. Пример moving-square реализует управление и декор в собственном пакете.
-
-[Renderer2D](docs/engine/rendering.md) собирает геометрию на CPU. Renderer владеет поверхностью, устройством и очередью. Pipeline инкапсулирует WGSL, раскладку вершин и буферы. Графический код не загружает пользовательские программы. [Проект ABI](docs/contracts/abi.md) описывает будущую границу.
-
-## Библиотеки
-
-Централизованные требования находятся в Cargo.toml, точные версии в Cargo.lock. clap обрабатывает команды, Serde и serde_json задают формат обмена. winit 0.30.13 управляет окном, wgpu 31.0.1 выбирает графический backend. glam выполняет векторные преобразования, bytemuck передаёт типизированные данные в GPU-буферы без ручного unsafe. Naga используется в тестах WGSL. pollster нужен для инициализации GPU. tracing и tracing-subscriber выводят сведения об адаптере и сбоях.
-
-[ADR 0001](docs/adr/0001-foundation.md) фиксирует независимость языка и графики. [ADR 0002](docs/adr/0002-sandbox.md) описывает разделение приложения и графических команд.
+[ADR 0001](docs/adr/0001-foundation.md) и [ADR 0002](docs/adr/0002-sandbox.md) описывают разделение приложений и пакетную отрисовку.
 
 ## Границы Enterprise Studio
 
-[ADR 0003 — Engine First, Editor Second](docs/adr/engine-first-editor-second.md) определяет порядок разработки. Ниже приведены требования к будущим изменениям. В v0.0.2 оконный цикл обслуживает одно окно, Renderer владеет одной поверхностью, а тест GPU проверяет отрисовку в текстуру вне окна. Публичного API нескольких целей, игровых миров и Studio пока нет.
+[ADR 0003](docs/adr/engine-first-editor-second.md) задаёт требования ниже. В v0.0.3 уже проверены независимые тестовые миры, несколько камер и вывод в текстуру. Цикл winit обслуживает одно окно. Загрузка сцен, постоянные ID, ABI и Play Mode остаются будущими задачами.
 
 ### Зависимости и жизненный цикл
 

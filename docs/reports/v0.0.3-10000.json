@@ -1,0 +1,24 @@
+{
+  "engine_version": "0.0.3",
+  "backend": "Vulkan",
+  "objects": 10000,
+  "seed": 42,
+  "resolution": [
+    1440,
+    900
+  ],
+  "vsync": false,
+  "duration_seconds": 10.0005513,
+  "warmup_seconds": 1,
+  "frames": 5410,
+  "average_fps": 540.9701763141799,
+  "average_frame_time_ms": 1.848530739371534,
+  "p95_frame_time_ms": 2.3062,
+  "p99_frame_time_ms": 2.8699,
+  "average_draw_calls": 2.0,
+  "average_visible": 1164.4125693160813,
+  "average_cpu_frame_ms": 1.7382938632162561,
+  "cameras": 2,
+  "targets": 2,
+  "profile": "release"
+}

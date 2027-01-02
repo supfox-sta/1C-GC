@@ -1,5 +1,11 @@
 # Изменения
 
+## 0.0.3 Semantic Analysis & 2D Transformations
+
+- Добавлены semantic name resolution, scope/symbol tables, type inference, diagnostics и Typed HIR; CLI check/hir/symbols.
+- Добавлены Pose/Hierarchy, Camera2D, world rendering, culling, shared GraphicsContext/TextureTarget и transform sandbox с preview второй камеры.
+- Сохранён moving-square; добавлены техническая документация и benchmark режим без фиктивных результатов.
+
 ## 0.0.2 Parsing & Rendering
 
 - Добавлены enterprise-ast и enterprise-parser, синтаксическая диагностика с восстановлением и команда parse с выводом дерева или JSON.
