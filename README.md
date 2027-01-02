@@ -1,8 +1,8 @@
-# Enterprise Engine · v0.0.3 Semantic Analysis & 2D Transformations
+# Enterprise Engine · v0.0.4 Native Code Generation & Sprite Rendering
 
-Самостоятельный диалект Enterprise BSL получает лексический, синтаксический и семантический анализ, вывод типов и Typed HIR. Нативное 2D-ядро на Rust поддерживает камеры, иерархические трансформации, culling и offscreen render targets. Демонстрации написаны на Rust. Исполнение `.ebsl`, ABI и генерация машинного кода пока не реализованы.
+Enterprise BSL компилируется в консольный Windows x64 EXE через Cranelift. В [инструкции](docs/examples/native-hello-world.md) описана установка инструментов и сборка первой программы. Графические демонстрации работают отдельно на Rust. [Sprite Sandbox](docs/examples/sprite-sandbox.md) показывает загрузку PNG, сортировку и пакетный вывод спрайтов.
 
-![Transform Sandbox с выбранным объектом и обзором второй камеры](docs/examples/transform.png)
+![Sprite Sandbox](docs/examples/sprites.png)
 
 ## Windows x86_64 · PowerShell
 
@@ -12,6 +12,7 @@
 $env:Path = "$HOME\.cargo\bin;$env:Path"
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 cargo build --workspace --release --locked
+.\target\release\sprite-sandbox.exe
 .\target\release\transform-sandbox.exe --objects 1000
 .\target\release\moving-square.exe
 ```
@@ -23,6 +24,10 @@ cargo build --workspace --release --locked
 ```powershell
 $ee = ".\target\release\enterprise.exe"
 & $ee version
+& $ee doctor
+& $ee mir examples/hello_world/main.ebsl
+& $ee build examples/hello_world/main.ebsl --release
+& $ee run examples/game_logic/main.ebsl
 & $ee help
 & $ee lex .\examples\hello_world\main.ebsl
 & $ee parse .\examples\hello_world\main.ebsl
@@ -60,7 +65,7 @@ cargo test -p enterprise-renderer --features gpu-tests
 - [Лексика](docs/language/specification.md), [грамматика](docs/language/grammar.md), [операторы](docs/language/operators.md), [типы](docs/language/types.md), [области](docs/language/scopes.md), [функции](docs/language/functions.md)
 - [Парсер](docs/compiler/parser.md), [семантика](docs/compiler/semantic-analysis.md), [символы](docs/compiler/symbol-table.md), [типы](docs/compiler/type-system.md), [HIR](docs/compiler/hir.md)
 - [Камера](docs/engine/camera2d.md), [трансформации](docs/engine/transforms.md), [пространства координат](docs/engine/coordinate-spaces.md), [culling](docs/engine/culling.md), [Sandbox](docs/examples/transform-sandbox.md)
-- [Текущее состояние](PROJECT_STATUS.md), [отчёт v0.0.3](docs/reports/v0.0.3.md), [отчёт v0.0.2](docs/reports/v0.0.2.md)
+- [Текущее состояние](PROJECT_STATUS.md), [отчёт v0.0.4](docs/reports/v0.0.4.md), [отчёт v0.0.3](docs/reports/v0.0.3.md), [отчёт v0.0.2](docs/reports/v0.0.2.md)
 - [Проект ABI](docs/contracts/abi.md), [изменения](CHANGELOG.md), [лицензия GPL-3.0-only](LICENSE)
 
 Copyright © 2026 kozlik, evxrst. Собственный код проекта распространяется на условиях GNU GPL версии 3.

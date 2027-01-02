@@ -1,20 +1,25 @@
-# Архитектура Enterprise Engine v0.0.3
+# Архитектура Enterprise Engine v0.0.4
 
 ## Пакеты и зависимости
 
 ```text
+enterprise-cli → enterprise-codegen → enterprise-mir → enterprise-semantic
+enterprise-codegen → Cranelift
+enterprise-runtime → std
 enterprise-cli → enterprise-semantic → enterprise-ast → enterprise-diagnostics
                → enterprise-parser → enterprise-lexer → enterprise-diagnostics
                → enterprise-lexer, enterprise-diagnostics
 enterprise-parser → enterprise-ast, enterprise-diagnostics
 enterprise-semantic → enterprise-diagnostics
-moving-square, transform-sandbox → enterprise-window → enterprise-renderer
-moving-square, transform-sandbox → enterprise-renderer
+moving-square, transform-sandbox, sprite-sandbox → enterprise-window → enterprise-renderer
+moving-square, transform-sandbox, sprite-sandbox → enterprise-renderer
 ```
 
-[Семантический анализатор](docs/compiler/semantic-analysis.md) принимает AST, разрешает имена и проверяет типы и пути управления. Он возвращает таблицу символов и диагностику даже при ошибках. [Typed HIR](docs/compiler/hir.md) остаётся модулем этого же пакета до появления независимого потребителя. Компилятор не зависит от окна, графики или редактора. Генерации машинного кода пока нет.
+[Семантический анализатор](docs/compiler/semantic-analysis.md) принимает AST, разрешает имена и проверяет типы и пути управления. Он возвращает таблицу символов и диагностику даже при ошибках. [Typed HIR](docs/compiler/hir.md) остаётся модулем этого же пакета до появления независимого потребителя. Компилятор не зависит от окна, графики или редактора. Для [нативной сборки](docs/compiler/native-compilation.md) CLI передаёт Analysis в MIR, проверяет CFG, запускает оптимизацию в Release и передаёт модуль в Cranelift. Платформенная компоновка изолирована в sdk/cli/src/native.rs. Системный linker связывает COFF с независимой библиотекой [Runtime](docs/runtime/architecture.md). Графические зависимости в EXE не входят.
 
 ## Нативное ядро
+
+[TextureManager](docs/engine/resource-management.md) владеет ресурсами устройства. [Декодирование](docs/engine/textures.md) отделено от загрузки на GPU. [Спрайты](docs/engine/sprites.md) используют [атлас](docs/engine/texture-atlas.md) и [пакетную отрисовку](docs/engine/sprite-batching.md).
 
 [Оконный цикл](docs/engine/game-loop.md) обрабатывает события и передаёт ввод, время и физический размер приложению. Изменяемое состояние мира хранит пример. Для двух видов одна симуляция обновляется один раз. Каждый вид получает свой набор команд Renderer2D и собственную [камеру](docs/engine/camera2d.md).
 
@@ -24,7 +29,7 @@ Renderer отвечает за представление кадра на одн
 
 ## Границы Enterprise Studio
 
-[ADR 0003](docs/adr/engine-first-editor-second.md) задаёт требования ниже. В v0.0.3 уже проверены независимые тестовые миры, несколько камер и вывод в текстуру. Цикл winit обслуживает одно окно. Загрузка сцен, постоянные ID, ABI и Play Mode остаются будущими задачами.
+[ADR 0003](docs/adr/engine-first-editor-second.md) задаёт требования ниже. В v0.0.3 уже проверены независимые тестовые миры, несколько камер и вывод в текстуру. Цикл winit обслуживает одно окно. Загрузка сцен, постоянные ID, игровой ABI и Play Mode остаются будущими задачами.
 
 ### Зависимости и жизненный цикл
 

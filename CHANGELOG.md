@@ -1,5 +1,11 @@
 # Изменения
 
+## 0.0.4 Native Code Generation & Sprite Rendering
+
+- Реализован путь от Typed HIR через MIR и Cranelift до Windows EXE с консольным Runtime. В CLI добавлены mir, build, run, doctor и clean.
+- Добавлены менеджер текстур, атлас, спрайты, пакетная отрисовка и Sprite Sandbox.
+- Добавлены сквозные тесты, проверки GPU и [измерения](docs/reports/v0.0.4.md).
+
 ## 0.0.3 Semantic Analysis & 2D Transformations
 
 - Добавлены semantic name resolution, scope/symbol tables, type inference, diagnostics и Typed HIR; CLI check/hir/symbols.
