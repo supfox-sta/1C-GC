@@ -13,6 +13,7 @@ use wgpu::CurrentSurfaceTexture as Frame;
 
 /// Owns the surface and its device for one window.
 pub struct Renderer {
+    immediate: bool,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     gpu: GraphicsContext,
@@ -166,14 +167,17 @@ impl Renderer {
     pub fn supports_overlay(&self) -> bool {
         self.config.usage.contains(wgpu::TextureUsages::COPY_DST)
     }
-    /// Prefer nonblocking presentation when supported.
-    pub fn set_vsync(&mut self, enabled: bool) {
+    /// Reject unsupported immediate presentation instead of silently benchmarking FIFO.
+    pub fn set_vsync(&mut self, enabled: bool) -> Result<(), &'static str> {
         self.config.present_mode = if enabled {
             wgpu::PresentMode::Fifo
+        } else if self.immediate {
+            wgpu::PresentMode::Immediate
         } else {
-            wgpu::PresentMode::AutoNoVsync
+            return Err("Адаптер не поддерживает Immediate. Уберите --no-vsync.");
         };
         self.resize(self.config.width, self.config.height);
+        self.gpu.check()
     }
     /// Select a compatible adapter and configure a nonzero surface.
     pub async fn new(
@@ -218,6 +222,10 @@ impl Renderer {
             config.view_formats.push(format);
         }
         let mut renderer = Self {
+            immediate: surface
+                .get_capabilities(&adapter)
+                .present_modes
+                .contains(&wgpu::PresentMode::Immediate),
             surface,
             gpu: GraphicsContext::create(&adapter, format).await?,
             config,

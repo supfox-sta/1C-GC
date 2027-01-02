@@ -100,7 +100,7 @@ impl View {
         let size = window.inner_size();
         let mut renderer =
             pollster::block_on(Renderer::new(window.clone(), size.width, size.height))?;
-        renderer.set_vsync(vsync);
+        renderer.set_vsync(vsync)?;
         window.request_redraw();
         Ok(Self {
             target: None,
@@ -263,7 +263,7 @@ impl<A: Application> App<A> {
                     let mut renderer =
                         pollster::block_on(Renderer::new(window.clone(), size.width, size.height))?;
                     window.request_redraw();
-                    renderer.set_vsync(self.game.vsync());
+                    renderer.set_vsync(self.game.vsync())?;
                     self.view = Some(View {
                         target: None,
                         renderer,
