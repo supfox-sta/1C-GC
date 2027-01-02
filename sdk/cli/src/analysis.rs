@@ -6,26 +6,7 @@ pub(super) fn run(command: &Command, text: &str, source: &Source<'_>) -> ExitCod
     let (Command::Check(args) | Command::Hir(args) | Command::Symbols(args)) = command else {
         return ExitCode::from(2);
     };
-    let lex = enterprise_lexer::lex(text);
-    let parsed = enterprise_parser::parse(&lex.tokens, text.len());
-    let mut result = enterprise_semantic::analyze(&parsed.program);
-    let mut issues: Vec<_> = lex
-        .errors
-        .into_iter()
-        .chain(parsed.errors)
-        .map(|d| Issue {
-            code: d.code,
-            message: format!("{} {}", d.message, d.hint),
-            span: d.span,
-            related: None,
-            warning: false,
-        })
-        .collect();
-    if issues.is_empty() {
-        issues.append(&mut result.diagnostics);
-    } else {
-        result.hir = None;
-    }
+    let (result, issues) = frontend(text);
     let ok = issues.iter().all(|d| d.warning && !args.deny_warnings);
     let position = |index| {
         let p = source.position(index);
@@ -81,4 +62,28 @@ pub(super) fn run(command: &Command, text: &str, source: &Source<'_>) -> ExitCod
     } else {
         ExitCode::FAILURE
     }
+}
+
+pub fn frontend(text: &str) -> (enterprise_semantic::Analysis, Vec<Issue>) {
+    let lex = enterprise_lexer::lex(text);
+    let parsed = enterprise_parser::parse(&lex.tokens, text.len());
+    let mut result = enterprise_semantic::analyze(&parsed.program);
+    let mut issues: Vec<_> = lex
+        .errors
+        .into_iter()
+        .chain(parsed.errors)
+        .map(|d| Issue {
+            code: d.code,
+            message: format!("{} {}", d.message, d.hint),
+            span: d.span,
+            related: None,
+            warning: false,
+        })
+        .collect();
+    if issues.is_empty() {
+        issues.append(&mut result.diagnostics);
+    } else {
+        result.hir = None;
+    }
+    (result, issues)
 }

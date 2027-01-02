@@ -17,6 +17,8 @@ fn buffer(device: &Device, label: &str, size: u64, usage: BufferUsages) -> Buffe
 }
 
 pub(crate) struct Pipeline {
+    pub textures: crate::texture::TextureManager,
+    runs: Vec<(wgpu::BindGroup, std::ops::Range<u32>)>,
     pipeline: wgpu::RenderPipeline,
     viewport: Buffer,
     group: wgpu::BindGroup,
@@ -25,7 +27,7 @@ pub(crate) struct Pipeline {
 }
 
 impl Pipeline {
-    pub fn new(device: &Device, format: wgpu::TextureFormat) -> Self {
+    pub fn new(device: &Device, queue: &Queue, format: wgpu::TextureFormat) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("primitives.wgsl"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
@@ -52,9 +54,10 @@ impl Pipeline {
                 resource: viewport.as_entire_binding(),
             }],
         });
+        let textures = crate::texture::TextureManager::new(device, queue);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("2D"),
-            bind_group_layouts: &[Some(&group_layout)],
+            bind_group_layouts: &[Some(&group_layout), Some(&textures.layout)],
             immediate_size: 0,
         });
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -67,7 +70,7 @@ impl Pipeline {
                 buffers: &[Some(wgpu::VertexBufferLayout {
                     array_stride: size_of::<Vertex2D>() as u64,
                     step_mode: wgpu::VertexStepMode::Vertex,
-                    attributes: &wgpu::vertex_attr_array![0=>Float32x2,1=>Float32x4,2=>Uint32],
+                    attributes: &wgpu::vertex_attr_array![0=>Float32x2,1=>Float32x4,2=>Uint32,3=>Float32x2],
                 })],
             },
             primitive: Default::default(),
@@ -87,6 +90,8 @@ impl Pipeline {
             cache: None,
         });
         Self {
+            textures,
+            runs: vec![],
             pipeline,
             viewport,
             group,
@@ -109,6 +114,14 @@ impl Pipeline {
         queue: &Queue,
         scene: &Renderer2D,
     ) -> Result<u32, &'static str> {
+        self.runs.clear();
+        for run in &scene.commands.runs {
+            let (h, s) = run
+                .key
+                .unwrap_or((self.textures.white(), Default::default()));
+            let group = self.textures.bind(h, s).ok_or("Stale texture handle")?;
+            self.runs.push((group.clone(), run.indices.clone()))
+        }
         if let Some(camera) = scene.camera {
             queue.write_buffer(
                 &self.viewport,
@@ -182,7 +195,10 @@ impl Pipeline {
         pass.set_bind_group(0, &self.group, &[]);
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..count, 0, 0..1);
+        for (group, range) in &self.runs {
+            pass.set_bind_group(1, group, &[]);
+            pass.draw_indexed(range.clone(), 0, 0..1);
+        }
     }
 }
 

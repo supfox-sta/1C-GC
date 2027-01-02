@@ -1,0 +1,53 @@
+{
+  "texture": "forest.png",
+  "regions": {
+    "oak": {
+      "x": 0,
+      "y": 0,
+      "width": 48,
+      "height": 48
+    },
+    "ash": {
+      "x": 48,
+      "y": 0,
+      "width": 48,
+      "height": 48
+    },
+    "bush": {
+      "x": 96,
+      "y": 0,
+      "width": 48,
+      "height": 48
+    },
+    "rock": {
+      "x": 144,
+      "y": 0,
+      "width": 48,
+      "height": 48
+    },
+    "flowers": {
+      "x": 192,
+      "y": 0,
+      "width": 48,
+      "height": 48
+    },
+    "hero": {
+      "x": 240,
+      "y": 0,
+      "width": 48,
+      "height": 48
+    },
+    "mushroom": {
+      "x": 288,
+      "y": 0,
+      "width": 48,
+      "height": 48
+    },
+    "fern": {
+      "x": 336,
+      "y": 0,
+      "width": 48,
+      "height": 48
+    }
+  }
+}

@@ -33,6 +33,7 @@ pub struct FrameStats {
     pub total: usize,
     pub visible: usize,
     pub culled: usize,
+    pub sprites: enterprise_renderer::sprite::SpriteStats,
     pub draws: usize,
     pub triangles: usize,
     pub cameras: usize,
@@ -42,6 +43,12 @@ pub struct FrameStats {
 
 /// Rust-side lifecycle. All callbacks run on the window thread.
 pub trait Application: Default {
+    fn prepare(
+        &mut self,
+        _textures: &mut enterprise_renderer::texture::TextureManager,
+    ) -> Result<(), Box<dyn Error>> {
+        Ok(())
+    }
     /// Initial title, before the first performance sample.
     const TITLE: &'static str;
     /// Initial client area in physical pixels.
@@ -76,6 +83,7 @@ pub trait Application: Default {
 }
 
 struct View {
+    vsync: bool,
     target: Option<TextureTarget>,
     renderer: Renderer,
     window: Arc<Window>,
@@ -103,6 +111,7 @@ impl View {
         renderer.set_vsync(vsync)?;
         window.request_redraw();
         Ok(Self {
+            vsync,
             target: None,
             renderer,
             window,
@@ -165,9 +174,16 @@ impl<A: Application> App<A> {
             events.exit();
             return Ok(());
         }
+        if view.vsync != self.game.vsync() {
+            match view.renderer.set_vsync(self.game.vsync()) {
+                Ok(()) => {}
+                Err(e) => tracing::warn!("{e}"),
+            }
+            view.vsync = self.game.vsync();
+        }
         self.scene.begin_frame();
         self.game.render(&mut self.scene, size);
-        let mut draws = usize::from(self.scene.triangles() > 0);
+        let mut draws = self.scene.draw_calls();
         let mut triangles = self.scene.triangles();
         self.preview.begin_frame();
         let overlay = if view.renderer.supports_overlay()
@@ -182,7 +198,7 @@ impl<A: Application> App<A> {
             }
             let t = view.target.as_ref().ok_or("Нет текстуры")?;
             view.renderer.context().render_to(&self.preview, t)?;
-            draws += usize::from(self.preview.triangles() > 0);
+            draws += self.preview.draw_calls();
             triangles += self.preview.triangles();
             Some((t, x, y))
         } else {
@@ -204,6 +220,7 @@ impl<A: Application> App<A> {
                     total,
                     visible,
                     culled: total.saturating_sub(visible),
+                    sprites: self.scene.sprite_stats(),
                     draws,
                     triangles,
                     cameras: count,
@@ -226,6 +243,11 @@ impl<A: Application> App<A> {
                         stats.frame_ms,
                         stats.culled
                     );
+                    let title = if stats.sprites.submitted > 0 {
+                        format!("{title} | Batches: {}", stats.sprites.batches)
+                    } else {
+                        title
+                    };
                     view.window.set_title(&title);
                     if self.deadline.is_some() {
                         tracing::info!(%title);
@@ -264,7 +286,9 @@ impl<A: Application> App<A> {
                         pollster::block_on(Renderer::new(window.clone(), size.width, size.height))?;
                     window.request_redraw();
                     renderer.set_vsync(self.game.vsync())?;
+                    self.game.prepare(renderer.context().textures())?;
                     self.view = Some(View {
+                        vsync: self.game.vsync(),
                         target: None,
                         renderer,
                         window,
@@ -305,7 +329,10 @@ impl<A: Application> ApplicationHandler for App<A> {
         if self.view.is_none() {
             self.occluded = false;
             match View::open(events, A::TITLE, A::SIZE, self.game.vsync()) {
-                Ok(view) => self.view = Some(view),
+                Ok(mut view) => match self.game.prepare(view.renderer.context().textures()) {
+                    Ok(()) => self.view = Some(view),
+                    Err(e) => self.fail(events, e),
+                },
                 Err(e) => self.fail(events, e),
             }
         }

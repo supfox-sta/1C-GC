@@ -12,9 +12,18 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+enterprise-mir.workspace = true
+enterprise-codegen.workspace = true
+find-msvc-tools.workspace = true
+
 enterprise-semantic.workspace = true
 enterprise-parser.workspace = true
 serde_json.workspace = true
 enterprise-lexer.workspace = true
 enterprise-diagnostics.workspace = true
 clap.workspace = true
+
+tempfile.workspace = true
+
+[dev-dependencies]
+wait-timeout.workspace = true

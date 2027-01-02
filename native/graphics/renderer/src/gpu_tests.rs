@@ -72,7 +72,18 @@ fn offscreen_pixels() -> Result<(), Box<dyn std::error::Error>> {
         Color::rgb(139, 92, 246),
     );
 
-    let mut pipeline = Pipeline::new(&device, format);
+    let mut pipeline = Pipeline::new(&device, &queue, format);
+    let mut camera = crate::Camera2D::default();
+    camera.resize(Vec2::splat(64.));
+    scene.camera(camera);
+    let tex =
+        pipeline
+            .textures
+            .create(&crate::texture::Pixels::rgba(1, 1, vec![255, 0, 0, 255])?)?;
+    let mut sprite = crate::sprite::Sprite::new(tex);
+    sprite.size = Vec2::splat(12.);
+    sprite.transform.translation = Vec2::splat(10.);
+    scene.sprites(&mut [sprite], true)?;
     pipeline.resize(&queue, size.width, size.height);
     let count = pipeline.upload(&device, &queue, &scene)?;
     let mut encoder = device.create_command_encoder(&Default::default());
@@ -105,6 +116,7 @@ fn offscreen_pixels() -> Result<(), Box<dyn std::error::Error>> {
     rx.recv_timeout(Duration::from_secs(1))??;
     let data = pixels.slice(..).get_mapped_range()?;
     for (x, y, expected) in [
+        (49, 49, [255, 0, 0, 255]),
         (2, 2, [255, 255, 255, 255]),
         (12, 12, [187, 187, 187, 255]), // Half black over white in linear light.
         (36, 4, [34, 211, 238, 255]),
@@ -121,5 +133,23 @@ fn offscreen_pixels() -> Result<(), Box<dyn std::error::Error>> {
             "({x},{y}) got {actual:?}, expected {expected:?}"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn lifetime() -> Result<(), Box<dyn std::error::Error>> {
+    let mut gpu = pollster::block_on(crate::GraphicsContext::headless())?;
+    let m = gpu.textures();
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../examples/sprite_sandbox/assets/hero.png");
+    let h = m.load(&path)?;
+    assert_eq!(h, m.load(&path)?);
+    assert_eq!(m.metadata(h).unwrap().size, [48, 48]);
+    assert_eq!(m.usage().0, 5);
+    assert!(!m.release(m.missing()));
+    assert!(m.release(h));
+    assert!(!m.release(h));
+    assert_ne!(h, m.load(path)?);
+    assert!(m.metadata(h).is_none());
     Ok(())
 }

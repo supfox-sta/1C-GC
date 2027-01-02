@@ -1,0 +1,11 @@
+[package]
+name = "enterprise-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib","rlib"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

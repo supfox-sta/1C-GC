@@ -3,6 +3,8 @@
 mod gpu_tests;
 mod pipeline;
 mod space;
+pub mod sprite;
+pub mod texture;
 pub use space::{Aabb, Camera2D, Hierarchy, Pose, inverse};
 mod scene;
 
@@ -55,6 +57,9 @@ fn drawable(width: u32, height: u32) -> bool {
 }
 
 impl GraphicsContext {
+    pub fn textures(&mut self) -> &mut texture::TextureManager {
+        &mut self.pipeline.textures
+    }
     /// Create a context for offscreen-only use without any surface.
     pub async fn headless() -> Result<Self, Box<dyn std::error::Error>> {
         let adapter = wgpu::Instance::default()
@@ -87,7 +92,7 @@ impl GraphicsContext {
             }
         });
         let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let pipeline = Pipeline::new(&device, format);
+        let pipeline = Pipeline::new(&device, &queue, format);
         if let Some(error) = validation.pop().await {
             return Err(error.into());
         }

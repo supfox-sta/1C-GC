@@ -1,13 +1,14 @@
 [workspace]
 resolver = "3"
 members = [
+    "compiler/mir", "compiler/codegen", "runtime/core",
     "compiler/diagnostics", "compiler/lexer", "compiler/ast", "compiler/parser", "compiler/semantic",
     "sdk/cli", "native/window", "native/graphics/renderer", "examples/moving_square",
-    "examples/transform_sandbox",
+    "examples/transform_sandbox", "examples/sprite_sandbox",
 ]
 
 [workspace.package]
-version = "0.0.3"
+version = "0.0.4"
 edition = "2024"
 license = "GPL-3.0-only"
 
@@ -19,6 +20,16 @@ dbg_macro = "deny"
 todo = "deny"
 
 [workspace.dependencies]
+enterprise-mir = { path = "compiler/mir" }
+enterprise-codegen = { path = "compiler/codegen" }
+cranelift-codegen = { version = "0.128", features = ["x86"] }
+cranelift-frontend = "0.128"
+cranelift-module = "0.128"
+cranelift-object = "0.128"
+find-msvc-tools = "0.1.18"
+image = { version = "0.25", default-features = false, features = ["png","jpeg"] }
+tempfile = "3"
+wait-timeout = "0.2"
 enterprise-semantic = { path = "compiler/semantic" }
 enterprise-ast = { path = "compiler/ast" }
 enterprise-parser = { path = "compiler/parser" }

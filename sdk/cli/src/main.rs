@@ -1,4 +1,5 @@
 mod analysis;
+mod native;
 mod tree;
 use clap::{Parser, Subcommand, ValueEnum};
 use enterprise_diagnostics::Source;
@@ -27,6 +28,24 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Собрать нативную программу
+    Build(native::Build),
+    /// Выполнить собранную программу
+    Run {
+        file: PathBuf,
+        #[arg(long)]
+        release: bool,
+    },
+    /// Вывести MIR
+    Mir {
+        file: PathBuf,
+        #[arg(long)]
+        release: bool,
+    },
+    /// Проверить инструменты Windows x64
+    Doctor,
+    /// Удалить неизменённые артефакты Enterprise
+    Clean,
     /// Проверить имена, типы и управляющий поток
     Check(AnalysisArgs),
     /// Показать типизированное промежуточное представление
@@ -57,6 +76,11 @@ struct AnalysisArgs {
 fn main() -> ExitCode {
     let command = Cli::parse().command;
     let (file, format) = match &command {
+        Command::Build(_)
+        | Command::Run { .. }
+        | Command::Mir { .. }
+        | Command::Doctor
+        | Command::Clean => return native::run(command),
         Command::Lex { file } => (file, None),
         Command::Parse { file, format } => (file, Some(*format)),
         Command::Check(args) | Command::Hir(args) | Command::Symbols(args) => (&args.file, None),

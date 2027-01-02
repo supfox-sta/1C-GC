@@ -125,6 +125,7 @@ pub struct Vertex2D {
     pub color: [f32; 4],
     /// Select world projection instead of physical pixels.
     pub world: u32,
+    pub uv: [f32; 2],
 }
 
 /// Ordered CPU batch. Keep it across frames to reuse its allocations.
@@ -133,6 +134,7 @@ pub struct Renderer2D {
     pub(crate) background: Color,
     pub(crate) vertices: Vec<Vertex2D>,
     pub(crate) indices: Vec<u32>,
+    pub(crate) commands: crate::sprite::Commands,
     objects: usize,
 }
 
@@ -143,6 +145,7 @@ impl Default for Renderer2D {
             background: Color::rgb(22, 31, 46),
             vertices: Vec::new(),
             indices: Vec::new(),
+            commands: Default::default(),
             objects: 0,
         }
     }
@@ -155,6 +158,7 @@ impl Renderer2D {
         self.vertices.clear();
         self.indices.clear();
         self.objects = 0;
+        self.commands.clear();
     }
 
     /// Select the background color of the pass.
@@ -204,10 +208,22 @@ impl Renderer2D {
     }
 
     fn append<const N: usize>(&mut self, points: [Vec2; N], color: Color, indices: &[u32]) {
+        self.append_textured(points, color, indices, None)
+    }
+    pub(crate) fn append_textured<const N: usize>(
+        &mut self,
+        points: [Vec2; N],
+        color: Color,
+        indices: &[u32],
+        key: Option<(crate::texture::TextureHandle, crate::texture::Sampling)>,
+    ) {
+        self.commands
+            .push(key, self.indices.len(), self.indices.len() + indices.len());
         let base = self.vertices.len() as u32;
         let color = color.linear();
         self.vertices.extend(points.map(|v| Vertex2D {
             world: 0,
+            uv: [0.; 2],
             position: v.to_array(),
             color,
         }));
