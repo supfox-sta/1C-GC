@@ -11,6 +11,7 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo check --workspace --locked --all-targets
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo build --workspace --locked
       - run: cargo test --workspace --locked
       - run: cargo build --workspace --release --locked
       - run: ./target/release/enterprise.exe lex examples/hello_world/main.ebsl
@@ -18,3 +19,11 @@ jobs:
       - run: ./target/release/enterprise.exe check examples/semantic/main.ebsl --deny-warnings
       - run: ./target/release/enterprise.exe hir examples/semantic/main.ebsl --format json
       - run: ./target/release/enterprise.exe symbols examples/semantic/main.ebsl --format json
+
+      - run: ./target/release/enterprise.exe doctor
+      - run: ./target/release/enterprise.exe build examples/hello_world/main.ebsl --release
+      - shell: pwsh
+        run: |
+          if (!(Test-Path build/release/main.obj)) { throw "Missing COFF" }
+          $result = & ./build/release/main.exe
+          if ($LASTEXITCODE -ne 0 -or $result -ne "Привет из Enterprise BSL!") { throw "Unexpected native output" }
