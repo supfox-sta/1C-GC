@@ -448,7 +448,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 
 [[package]]
 name = "enterprise-ast"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "enterprise-diagnostics",
  "serde",
@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "enterprise-cli"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "clap",
  "enterprise-diagnostics",
@@ -468,18 +468,18 @@ dependencies = [
 
 [[package]]
 name = "enterprise-diagnostics"
-version = "0.0.2"
+version = "0.0.3"
 
 [[package]]
 name = "enterprise-lexer"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "enterprise-diagnostics",
 ]
 
 [[package]]
 name = "enterprise-parser"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "enterprise-ast",
  "enterprise-diagnostics",
@@ -489,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "enterprise-renderer"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "bytemuck",
  "glam",
@@ -502,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "enterprise-semantic"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "enterprise-ast",
  "enterprise-diagnostics",
@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "enterprise-window"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "enterprise-renderer",
  "glam",
@@ -948,7 +948,7 @@ dependencies = [
 
 [[package]]
 name = "moving-square"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "enterprise-renderer",
  "enterprise-window",
@@ -2041,6 +2041,18 @@ dependencies = [
  "thread_local",
  "tracing-core",
  "tracing-log",
+]
+
+[[package]]
+name = "transform-sandbox"
+version = "0.0.3"
+dependencies = [
+ "clap",
+ "enterprise-renderer",
+ "enterprise-window",
+ "glam",
+ "serde_json",
+ "winit",
 ]
 
 [[package]]

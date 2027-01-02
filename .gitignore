@@ -8,6 +8,7 @@
 /local/
 
 /target/
+/benchmark-*.json
 /experiments/1c/local/
 *.pdb
 .idea/
