@@ -52,6 +52,11 @@ pub unsafe extern "C" fn ee_print_string(ptr: *const u8, len: u64) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn ee_runtime_error(code: u32) -> ! {
+    ee_runtime_error_at(code, 0, 0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn ee_runtime_error_at(code: u32, line: u64, column: u64) -> ! {
     let msg = match code {
         1 => "Деление на ноль",
         2 => "Ошибка вывода",
@@ -61,6 +66,9 @@ pub extern "C" fn ee_runtime_error(code: u32) -> ! {
         _ => "Недопустимая операция",
     };
     let _ = writeln!(io::stderr().lock(), "runtime error[R{code:04}]: {msg}");
+    if line != 0 {
+        let _ = writeln!(io::stderr().lock(), "  --> строка {line}, столбец {column}");
+    }
     std::process::exit(1)
 }
 

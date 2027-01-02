@@ -224,7 +224,10 @@ fn execute(cmd: Command) -> Result<()> {
         save("mir", format!("{mir:#?}").as_bytes())?;
         return Ok(());
     }
-    let (bytes, dump) = enterprise_codegen::compile(&mir, release)?;
+    let (bytes, dump) = enterprise_codegen::compile(&mir, release, |offset| {
+        let p = src.position(offset);
+        (p.line, p.column)
+    })?;
     if emit == Some(Emit::Clif) {
         save("clif", dump.as_bytes())?;
         return Ok(());

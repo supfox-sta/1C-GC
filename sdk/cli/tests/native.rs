@@ -61,7 +61,11 @@ fn check(text: &str, out: &str, error: bool) {
         assert_eq!(result.status.code(), Some(i32::from(error)), "{result:?}");
         assert_eq!(String::from_utf8(result.stdout).unwrap(), out);
         if error {
-            assert!(String::from_utf8_lossy(&result.stderr).contains("R0001"))
+            let stderr = String::from_utf8_lossy(&result.stderr);
+            assert!(
+                stderr.contains("R0001") && stderr.contains("строка 2, столбец 10"),
+                "{stderr}"
+            )
         } else {
             assert!(result.stderr.is_empty())
         }
@@ -117,7 +121,7 @@ fn control() {
 #[test]
 fn runtime_error() {
     check(
-        "Процедура Главная() Экспорт Сообщить(1 / 0); КонецПроцедуры",
+        "Процедура Главная() Экспорт\nСообщить(1 / 0); КонецПроцедуры",
         "",
         true,
     )

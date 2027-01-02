@@ -56,14 +56,31 @@ fn call(m: &mut ObjectModule, b: &mut FunctionBuilder, id: FuncId, args: &[Value
 fn symbol(i: usize) -> String {
     format!("ebsl_fn_{i}")
 }
-pub fn compile(p: &MirModule, release: bool) -> Result<(Vec<u8>, String)> {
+#[derive(Clone, Copy)]
+struct ErrorSite {
+    function: FuncId,
+    line: usize,
+    column: usize,
+}
+/// Convert source byte offsets to one-based positions without reparsing text.
+pub fn compile(
+    p: &MirModule,
+    release: bool,
+    position: impl Fn(usize) -> (usize, usize),
+) -> Result<(Vec<u8>, String)> {
     p.validate().map_err(|e| e.message)?;
     let mut m = module(release)?;
     let mut dump = String::new();
     let mut strings = HashMap::new();
     let init = declare(&mut m, "ee_runtime_init", Linkage::Import, &[], &[I32])?;
     let shutdown = declare(&mut m, "ee_runtime_shutdown", Linkage::Import, &[], &[I32])?;
-    let error = declare(&mut m, "ee_runtime_error", Linkage::Import, &[I32], &[])?;
+    let error = declare(
+        &mut m,
+        "ee_runtime_error_at",
+        Linkage::Import,
+        &[I32, I64, I64],
+        &[],
+    )?;
     let mut ids = vec![];
     for (i, f) in p.functions.iter().enumerate() {
         let args = f.locals[..f.params]
@@ -89,7 +106,17 @@ pub fn compile(p: &MirModule, release: bool) -> Result<(Vec<u8>, String)> {
             b.append_block_params_for_function_params(start);
             b.switch_to_block(start);
             let status = call(&mut m, &mut b, init, &[])[0];
-            fail_if(&mut m, &mut b, error, status, 5);
+            fail_if(
+                &mut m,
+                &mut b,
+                ErrorSite {
+                    function: error,
+                    line: 0,
+                    column: 0,
+                },
+                status,
+                5,
+            );
             call(&mut m, &mut b, ids[p.entry], &[]);
             let rc = call(&mut m, &mut b, shutdown, &[]);
             b.ins().return_(&rc);
@@ -191,10 +218,15 @@ pub fn compile(p: &MirModule, release: bool) -> Result<(Vec<u8>, String)> {
                         Op::Binary(op, x, y) => {
                             let a = load(&mut b, *x)[0];
                             let z = load(&mut b, *y)[0];
+                            let (line, column) = position(ins.span.start);
                             vec![binary(
                                 &mut m,
                                 &mut b,
-                                error,
+                                ErrorSite {
+                                    function: error,
+                                    line,
+                                    column,
+                                },
                                 *op,
                                 a,
                                 z,
@@ -245,7 +277,7 @@ pub fn compile(p: &MirModule, release: bool) -> Result<(Vec<u8>, String)> {
 fn binary(
     m: &mut ObjectModule,
     b: &mut FunctionBuilder,
-    error: FuncId,
+    error: ErrorSite,
     op: B,
     a: Value,
     z: Value,
@@ -297,13 +329,21 @@ fn binary(
     }
     v
 }
-fn fail_if(m: &mut ObjectModule, b: &mut FunctionBuilder, error: FuncId, test: Value, code: i64) {
+fn fail_if(
+    m: &mut ObjectModule,
+    b: &mut FunctionBuilder,
+    error: ErrorSite,
+    test: Value,
+    code: i64,
+) {
     let bad = b.create_block();
     let ok = b.create_block();
     b.ins().brif(test, bad, &[], ok, &[]);
     b.switch_to_block(bad);
     let c = b.ins().iconst(I32, code);
-    call(m, b, error, &[c]);
+    let line = b.ins().iconst(I64, error.line as i64);
+    let column = b.ins().iconst(I64, error.column as i64);
+    call(m, b, error.function, &[c, line, column]);
     b.ins().trap(ir::TrapCode::unwrap_user(1));
     b.switch_to_block(ok);
 }
