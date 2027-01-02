@@ -105,6 +105,20 @@ fn exits() {
     code("Функция Ф() Возврат 1; Сообщить(1); КонецФункции", "W0001");
 }
 #[test]
+fn inferred_return_type_is_reflected_in_hir() {
+    let a = ok("Функция Значение() Возврат 1; КонецФункции");
+    let routine = &a.hir.unwrap().routines[0];
+    let Instruction::Return(Some(value)) = &routine.body[0].op else {
+        panic!()
+    };
+    assert_eq!(routine.result, Integer);
+    assert_eq!(value.ty, Integer);
+}
+#[test]
+fn unsupported_assignment_target_is_diagnosed() {
+    code("Мир.Позиция = 10;", "S0003");
+}
+#[test]
 fn recursion() {
     code(
         "Функция Ф() Возврат Б(); КонецФункции Функция Б() Возврат Ф(); КонецФункции",

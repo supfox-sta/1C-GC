@@ -77,13 +77,21 @@ impl Pass<'_> {
                 }
                 S::Assignment { target, value } => {
                     let mut v = self.expr(value, state, false);
-                    let E::Identifier { name } = &target.kind else {
+                    if let E::Identifier { name } = &target.kind {
+                        let id = self.assign(name, &target.span, &mut v, state);
+                        ty = self.symbols[id].ty;
+                        I::Assign(id, v.widen(ty))
+                    } else {
                         self.expr(target, state, false);
-                        continue;
-                    };
-                    let id = self.assign(name, &target.span, &mut v, state);
-                    ty = self.symbols[id].ty;
-                    I::Assign(id, v.widen(ty))
+                        self.issue(
+                            "S0003",
+                            &target.span,
+                            "Присваивание свойствам и индексам пока не поддерживается",
+                            None,
+                        );
+                        ty = Error;
+                        I::Evaluate(v)
+                    }
                 }
                 S::ExpressionStatement { expression } => {
                     I::Evaluate(self.expr(expression, state, true))

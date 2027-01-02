@@ -83,6 +83,50 @@ pub struct Analysis {
 }
 
 type State = HashSet<SymbolId>;
+
+fn finalize_returns(mut body: Vec<hir::Statement>, result: Type) -> Vec<hir::Statement> {
+    fn statements(body: &mut [hir::Statement], result: Type) {
+        for statement in body {
+            match &mut statement.op {
+                hir::Instruction::Return(Some(value)) => {
+                    if result == Type::Float && value.ty == Type::Integer {
+                        let inner = std::mem::replace(
+                            value,
+                            hir::Expr {
+                                span: statement.span.clone(),
+                                ty: Type::Error,
+                                op: hir::Value::Invalid,
+                            },
+                        );
+                        *value = hir::Expr {
+                            span: inner.span.clone(),
+                            ty: Type::Float,
+                            op: hir::Value::CastFloat(Box::new(inner)),
+                        };
+                    } else {
+                        value.ty = result;
+                    }
+                }
+                hir::Instruction::If {
+                    branches,
+                    otherwise,
+                } => {
+                    for (_, branch) in branches {
+                        statements(branch, result);
+                    }
+                    statements(otherwise, result);
+                }
+                hir::Instruction::While(_, nested) | hir::Instruction::For(_, _, _, nested) => {
+                    statements(nested, result);
+                }
+                _ => {}
+            }
+        }
+    }
+    statements(&mut body, result);
+    body
+}
+
 struct Pass<'a> {
     symbols: Vec<Symbol>,
     scopes: Vec<Scope>,
@@ -281,7 +325,7 @@ impl<'a> Pass<'a> {
                     .map(|&p| (p, self.symbols[p].ty))
                     .collect(),
                 result: self.symbols[id].ty,
-                body,
+                body: finalize_returns(body, self.symbols[id].ty),
                 span,
             });
         }
